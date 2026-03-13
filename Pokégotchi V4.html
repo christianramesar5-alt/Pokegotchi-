@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Poké-Gotchi: Explorer Edition</title>
+    <style>
+        :root {
+            --bg-color: #2c3e50;
+            --container-bg: #969696;
+            --primary: #3b4cca;
+            --secondary: #ffcb05;
+            --danger: #e74c3c;
+            --success: #2ecc71;
+            --gold: #f1c40f;
+            --friendship: #ff6b81;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .game-box {
+            width: 480px;
+            background: var(--container-bg);
+            border: 8px solid #333;
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        .screen { display: none; padding: 15px; flex-direction: column; align-items: center; height: 740px; box-sizing: border-box;}
+        .screen.active { display: flex; }
+
+        .viewport {
+            width: 100%;
+            height: 250px;
+            border: 4px solid #333;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            background-size: cover;
+            background-position: center;
+            image-rendering: pixelated;
+        }
+
+        #house-viewport { background-image: url('https://pwo-wiki.info/images/4/49/Interior_shadows.png'); }
+        #outdoor-viewport { background-image: url('https://images.shoutwiki.com/pokemmo/6/6b/Pallet_Town.png'); }
+        #explore-viewport { background-image: url('https://www.serebii.net/pokearth/maps/kanto-frlg/1.png'); }
+        #shop-viewport { background-image: url('https://static.wikitide.net/glitchcitywiki/0/01/Pretty_Petal_Flower_Shop_Pokemon_Festa_2002_Ruby_Sapphire_demo.png'); }
+        #garden-viewport { background-color: #7cfc00; background-image: url('https://www.transparenttextures.com/patterns/grass.png'); }
+        #bedroom-viewport { background-image: url('https://i.pinimg.com/736x/87/25/1b/87251b3c9261e0b3c8251dadcd119676.jpg'); }
+        #pokedex-viewport { 
+            background-color: #a9d8de; 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: center; 
+            color: #333; 
+            font-size: 11px;
+            padding: 5px;
+            text-align: center;
+        }
+
+        .sprite {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            transition: top 0.4s ease-in-out, left 0.4s ease-in-out;
+            z-index: 10;
+            image-rendering: pixelated;
+        }
+
+        .bubble {
+            position: absolute;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 10px;
+            padding: 2px 8px;
+            font-size: 14px;
+            font-weight: bold;
+            z-index: 20;
+            display: none;
+            pointer-events: none;
+            transform: translate(15px, -25px);
+        }
+        .bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 10px;
+            border-width: 8px 8px 0;
+            border-style: solid;
+            border-color: #333 transparent;
+        }
+
+        .walking { animation: bounce 0.2s infinite; }
+        .bouncing { animation: jump 0.3s 3; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @keyframes jump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+        .d-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 50px);
+            grid-template-rows: repeat(2, 40px);
+            gap: 5px; margin: 10px 0; justify-content: center;
+        }
+        .d-pad button { padding: 0; font-size: 16px; margin: 0; border-radius: 5px; }
+        .d-pad .up { grid-column: 2; grid-row: 1; }
+        .d-pad .left { grid-column: 1; grid-row: 2; }
+        .d-pad .down { grid-column: 2; grid-row: 2; }
+        .d-pad .right { grid-column: 3; grid-row: 2; }
+
+        .stats-panel { width: 100%; margin: 5px 0; }
+        .stat-bar-container { display: flex; align-items: center; margin: 3px 0; }
+        .stat-label { width: 90px; font-weight: bold; font-size: 12px; }
+        .bar { flex-grow: 1; height: 16px; background: #ddd; border-radius: 6px; border: 1px solid #333; overflow: hidden; position: relative; }
+        .fill { height: 100%; transition: width 0.3s; }
+        .bar-text { position: absolute; width: 100%; text-align: center; font-size: 10px; font-weight: bold; color: #000; line-height: 16px; top: 0; left: 0; }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+        button {
+            padding: 8px;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            background: #eee;
+            border: 2px solid #333;
+            border-bottom: 4px solid #333;
+            border-radius: 4px;
+        }
+        button:active { border-bottom: 2px solid #333; transform: translateY(2px); }
+        button:disabled { background: #ccc; border-bottom: 2px solid #999; cursor: not-allowed; opacity: 0.7; }
+        .btn-nav { background: var(--primary); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-special { background: var(--gold); border-color: #b8860b; }
+        #btn-save-quit { background: var(--success); color: white; border-color: #27ae60; }
+
+        .garden-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+        .plot { width: 60px; height: 60px; background: #8b4513; border: 2px solid #5d2e0a; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+
+        #screen-setup input, #screen-setup textarea { margin: 5px; padding: 8px; width: 80%; border-radius: 4px; border: 1px solid #ccc; font-family: inherit;}
+
+        .log { font-size: 11px; background: #000; color: #0f0; width: 95%; height: 70px; padding: 5px; margin-top: 10px; overflow-y: auto; border-radius: 4px; text-align: left;}
+        
+        #dex-list { width: 100%; height: 320px; overflow-y: auto; background: #86b4bf; border: 2px solid #333; margin-top: 10px; border-radius: 5px; }
+        .dex-entry { display: flex; align-items: center; padding: 5px; border-bottom: 1px solid #ddd; cursor: pointer;}
+        .dex-entry:hover { background: #a9d8de; }
+        .dex-entry img { width: 40px; height: 40px; }
+        .dex-info { flex-grow: 1; margin-left: 10px; font-size: 11px; }
+        .best-friend-tag { color: var(--friendship); font-weight: bold; font-size: 10px; }
+
+        /* Hidden Music Player CSS */
+        #audio-interface { display: none; }
+        .trigger-btn { padding: 8px; background: #333; color: white; border: 2px solid #111; border-radius: 5px; cursor: pointer; font-family: inherit; font-weight: bold; width: 85%; margin-top: 5px; margin-bottom: 5px;}
+        .trigger-btn:active { transform: translateY(2px); }
+    </style>
+</head>
+<body>
+
+<div class="game-box">
+
+    <button id="btn-mute" style="position:absolute; bottom:22px; right:22px; z-index:100; font-size:11px; padding:6px; background:#fff; border:2px solid #333; border-radius:4px;" onclick="toggleMute()">🔊 Mute</button>
+    <button id="btn-save-quit" style="position:absolute; top:6px; right:8px; z-index:100; font-size:11px; padding:6px; display:none;" onclick="saveAndQuit()">💾 Save & Quit</button>
+
+    <div id="custom-overlay" style="display:none; position:absolute; top: 15px; left: 15px; width: 450px; height: 250px; background: rgba(0,0,0,0.88); color: white; z-index: 1000; flex-direction: column; justify-content: center; align-items: center; border-radius: 10px; text-align: center; box-sizing: border-box; padding: 20px;">
+        <p id="overlay-msg" style="font-size: 15px; margin-bottom: 20px; line-height: 1.5; width: 90%;"></p>
+        <div id="overlay-btns" style="display: flex; gap: 15px;"></div>
+    </div>
+
+    <div id="screen-setup" class="screen active">
+        <h2>Trainer Setup</h2>
+        <div id="save-detected-msg" style="display: none; background: #dff0d8; padding: 10px; border-radius: 5px; margin-bottom: 10px; text-align: center; border: 1px solid #3c763d; width: 85%;">
+            <strong>Save Game Detected!</strong><br>
+            <button onclick="loadGame()" style="background: var(--success); margin-top: 5px; width: 100%;">Continue Game</button>
+        </div>
+        <p style="margin: 0; font-weight: bold;">-- Start Fresh --</p>
+        <input type="text" id="input-trainer" placeholder="Trainer Name">
+        <input type="text" id="input-poke" placeholder="Starter (e.g. Pichu)">
+        <div style="display:flex; gap: 5px; justify-content: center;">
+            <input type="number" id="input-e1-req" placeholder="Friendship Req" style="width:140px">
+            <input type="text" id="input-e1-name" placeholder="Evo 1 Name">
+        </div>
+        <div style="display:flex; gap: 5px; justify-content: center;">
+            <input type="number" id="input-e2-req" placeholder="Friendship Req" style="width:140px">
+            <input type="text" id="input-e2-name" placeholder="Evo 2 Name">
+        </div>
+        <textarea id="input-wild" rows="2" style="width:85%">pidgey, rattata, caterpie, weedle, zubat, oddish, paras, venonat, diglett, meowth, psyduck, mankey, poliwag, abra, machop, bellsprout, tentacool, geodude, ponyta, slowpoke</textarea>
+        
+        <button class="trigger-btn" onclick="document.getElementById('file-input').click()">Load Background Music</button>
+        <div id="audio-interface">
+            <input type="file" id="file-input" accept="audio/*">
+            <audio id="bg-audio" loop></audio>
+        </div>
+
+        <button onclick="startNewGame()" style="margin-top:10px; background: var(--secondary); width: 85%;">START NEW ADVENTURE</button>
+    </div>
+
+    <div id="screen-house" class="screen">
+        <div class="viewport" id="house-viewport">
+            <div id="house-bubble" class="bubble">♪</div>
+            <img id="house-sprite" class="sprite" src="" style="top: 100px; left: 180px;">
+            <div id="guest-area"></div>
+        </div>
+        <div class="d-pad">
+            <button class="up" onclick="move('up')">▲</button>
+            <button class="left" onclick="move('left')">◀</button>
+            <button class="down" onclick="move('down')">▼</button>
+            <button class="right" onclick="move('right')">▶</button>
+        </div>
+        <div class="stats-panel">
+            <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px;">
+                <b id="ui-name">Trainer's Pokemon</b>
+                <span id="ui-type" style="text-transform: uppercase; font-weight: bold; color: #555;">TYPE</span>
+            </div>
+            <div class="stat-bar-container"><div class="stat-label">Hunger</div><div class="bar"><div id="bar-hunger" class="fill" style="background:#e67e22; width:100%"></div><span id="num-hunger" class="bar-text">0/20</span></div></div>
+            <div class="stat-bar-container"><div class="stat-label">Happiness</div><div class="bar"><div id="bar-happy" class="fill" style="background:#f1c40f; width:100%"></div><span id="num-happy" class="bar-text">0/50</span></div></div>
+            <div class="stat-bar-container"><div class="stat-label">Energy</div><div class="bar"><div id="bar-energy" class="fill" style="background:#3498db; width:100%"></div><span id="num-energy" class="bar-text">0/100</span></div></div>
+            <div class="stat-bar-container"><div class="stat-label">Friendship ♥</div><div class="bar"><div id="bar-friendship" class="fill" style="background:var(--friendship); width:0%"></div><span id="num-friendship" class="bar-text">0/100</span></div></div>
+        </div>
+        <div class="btn-grid">
+            <button id="btn-feed" onclick="interact('feed')">🍎 Feed</button>
+            <button id="btn-bathe" onclick="interact('bathe')">🛁 Bathe</button>
+            <button id="btn-sleep" onclick="goToSleep()">🛏️ Sleep</button>
+            <button id="btn-play" onclick="interact('play')">⚽ Play Solo</button>
+            <button id="btn-play-guest" class="btn-special" style="display:none; grid-column: span 2;" onclick="playWithGuests()">🤝 Play with Guests (+Friendship)</button>
+            <button id="btn-wake-up-house" class="btn-special" style="display:none; grid-column: span 2;" onclick="wakeUpEarly()">☀️ Wake Up Early</button>
+            <button id="btn-go-out" class="btn-nav" onclick="nav('screen-outdoor')">🌲 Go Outside</button>
+            <button class="btn-danger" onclick="hardReset()">⚠️ Reset Save</button>
+            <button style="grid-column: span 2;" onclick="openPokedex()">📕 Pokédex</button>
+        </div>
+        <div class="log" id="log-house">Welcome home! Use Arrow Keys to move.</div>
+    </div>
+
+    <div id="screen-bedroom" class="screen">
+        <div class="viewport" id="bedroom-viewport">
+            <div id="bedroom-bubble" class="bubble">♪</div>
+            <img id="bedroom-sprite" class="sprite" src="" style="top: 175px; left: 255px;">
+        </div>
+        <div class="d-pad">
+            <button class="up" onclick="move('up')">▲</button>
+            <button class="left" onclick="move('left')">◀</button>
+            <button class="down" onclick="move('down')">▼</button>
+            <button class="right" onclick="move('right')">▶</button>
+        </div>
+        <div class="stats-panel">
+            <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px;">
+                <b id="ui-name-bed">Trainer's Pokemon</b>
+            </div>
+            <div class="stat-bar-container"><div class="stat-label">Energy</div><div class="bar"><div id="bar-energy-bed" class="fill" style="background:#3498db; width:100%"></div><span id="num-energy-bed" class="bar-text">0/100</span></div></div>
+        </div>
+        <div class="btn-grid" style="grid-template-columns: 1fr; gap: 15px;">
+            <button id="btn-wake-up" class="btn-special" onclick="wakeUpEarly()">☀️ Wake Up Early</button>
+            <button id="btn-sleep-bed" onclick="interact('sleep')">🛏️ Sleep</button>
+            <button class="btn-nav" onclick="nav('screen-house')" style="grid-column: span 2;">⬇️ Go Downstairs</button>
+        </div>
+        <div class="log" id="log-bedroom">A cozy place to rest...</div>
+    </div>
+    <div id="screen-outdoor" class="screen">
+        <div class="viewport" id="outdoor-viewport"></div>
+        <h2>Outdoors</h2>
+        <div class="btn-grid" style="grid-template-columns: 1fr; gap: 15px;">
+            <button onclick="nav('screen-garden')">🌱 Garden</button>
+            <button onclick="nav('screen-explore')">🧭 Explore</button>
+            <button onclick="nav('screen-shop')">🏪 Shop</button>
+            <button onclick="openPokedex()">📕 Pokédex</button>
+            <button class="btn-nav" onclick="nav('screen-house')">🏠 Return Home</button>
+        </div>
+    </div>
+
+    <div id="screen-garden" class="screen">
+        <div class="viewport" id="garden-viewport"><div class="garden-grid" id="garden-grid"></div></div>
+        <h3>Berry Garden</h3>
+        <p>Berries: <span id="count-berries">0</span></p>
+        <div class="btn-grid">
+            <button onclick="plantBerry()">Plant (1 Energy)</button>
+            <button onclick="harvestGarden()">Pick Berries</button>
+            <button id="btn-water" class="btn-special" style="grid-column: span 2;" onclick="waterGarden()">💧 Water Plants (Speed Up)</button>
+            <button class="btn-nav" onclick="nav('screen-outdoor')" style="grid-column: span 2;">Back</button>
+        </div>
+        <div class="log" id="log-garden">Trees mature in 5 minutes!</div>
+    </div>
+
+    <div id="screen-explore" class="screen">
+        <div class="viewport" id="explore-viewport">
+            <div id="explore-bubble" class="bubble">♪</div>
+            <img id="explore-sprite" class="sprite" src="" style="top: 100px; left: 180px;">
+        </div>
+        <div class="d-pad">
+            <button class="up" onclick="move('up')">▲</button>
+            <button class="left" onclick="move('left')">◀</button>
+            <button class="down" onclick="move('down')">▼</button>
+            <button class="right" onclick="move('right')">▶</button>
+        </div>
+        <div class="stats-panel">
+            <div class="stat-bar-container"><div class="stat-label">Energy</div><div class="bar"><div id="bar-energy-exp" class="fill" style="background:#3498db; width:100%"></div><span id="num-energy-exp" class="bar-text">0/100</span></div></div>
+        </div>
+        <div class="btn-grid">
+            <button class="btn-nav" onclick="navReturnHome()" style="grid-column: span 2;">🏠 Return Home</button>
+        </div>
+        <div class="log" id="log-explore">Walk around! Events trigger randomly (5-15 steps).</div>
+    </div>
+
+    <div id="screen-shop" class="screen">
+        <div class="viewport" id="shop-viewport"></div>
+        <h2>Poké Mart</h2>
+        <p>Wallet: <span id="count-gold" style="color: gold; font-weight: bold;">0</span> Gold</p>
+        <div class="btn-grid">
+            <button onclick="shopAction('buy')">Buy Berry (2G)</button>
+            <button onclick="shopAction('sell')">Sell 5 Berries (8G)</button>
+            <button class="btn-nav" onclick="nav('screen-outdoor')" style="grid-column: span 2;">Leave</button>
+        </div>
+        <div class="log" id="log-shop">Welcome!</div>
+    </div>
+
+    <div id="screen-pokedex" class="screen">
+        <div class="viewport" id="pokedex-viewport">POKÉDEX DATA</div>
+        <div id="dex-list"></div>
+        <button class="btn-nav" onclick="nav('screen-house')" style="width: 100%; margin-top: 10px;">Close Pokédex</button>
+    </div>
+</div>
+
+<script>
+    let state = {
+        trainer: "", gold: 10, berries: 5, steps: 0, nextEvent: 10,
+        pet: { 
+            name: "Pokemon", type: "normal", sprite: "", cry: "", 
+            hunger: 15, happy: 25, energy: 100, friendship: 0, evos: [],
+            isSleeping: false, lastBath: Date.now(),
+            requestingBath: false
+        },
+        wildDB: [], garden: [], pokedex: {}, guests: [], lastTick: Date.now()
+    };
+
+    let pos = { houseX: 180, houseY: 100, expX: 180, expY: 100, bedX: 255, bedY: 175 };
+    const speed = 15;
+    const centerX = 180;
+    const centerY = 100;
+    const bounds = {
+        up: centerY - (6 * speed),
+        down: centerY + (5 * speed),
+        right: centerX + (5 * speed),
+        left: centerX - (10 * speed)
+    };
+
+    let intervalsStarted = false;
+
+    window.onload = () => { if(localStorage.getItem('pokeGotchiSave')) document.getElementById('save-detected-msg').style.display = 'block'; };
+
+    // --- Custom Viewport Prompts ---
+    function customAlert(msg) {
+        return new Promise(resolve => {
+            const overlay = document.getElementById('custom-overlay');
+            document.getElementById('overlay-msg').innerText = msg;
+            document.getElementById('overlay-btns').innerHTML = `<button style="padding: 6px 20px;" onclick="closeOverlay(true)">OK</button>`;
+            window.overlayResolve = resolve;
+            overlay.style.display = 'flex';
+        });
+    }
+
+    function customConfirm(msg) {
+        return new Promise(resolve => {
+            const overlay = document.getElementById('custom-overlay');
+            document.getElementById('overlay-msg').innerText = msg;
+            document.getElementById('overlay-btns').innerHTML = `
+                <button style="background:var(--success); color:white; padding: 6px 20px;" onclick="closeOverlay(true)">Yes</button>
+                <button style="background:var(--danger); color:white; padding: 6px 20px;" onclick="closeOverlay(false)">No</button>
+            `;
+            window.overlayResolve = resolve;
+            overlay.style.display = 'flex';
+        });
+    }
+
+    function closeOverlay(result) {
+        document.getElementById('custom-overlay').style.display = 'none';
+        if (window.overlayResolve) window.overlayResolve(result);
+    }
+
+    // --- Audio Player Logic ---
+    const fileInput = document.getElementById('file-input');
+    const audioPlayer = document.getElementById('bg-audio');
+
+    fileInput.addEventListener('change', function() {
+        const files = this.files;
+        if (files.length > 0) {
+            const fileURL = URL.createObjectURL(files[0]);
+            audioPlayer.src = fileURL;
+            document.querySelector('.trigger-btn').style.display = 'none';
+        }
+    });
+
+    function startBgMusic() {
+        if(audioPlayer.src && audioPlayer.paused) {
+            audioPlayer.play().catch(e => console.error("Playback failed:", e));
+        }
+    }
+
+    // Link background music to any start screen button to ensure unblocked playback
+    document.querySelectorAll('#screen-setup button').forEach(btn => {
+        btn.addEventListener('click', startBgMusic);
+    });
+
+    function toggleMute() {
+        audioPlayer.muted = !audioPlayer.muted;
+        document.getElementById('btn-mute').innerText = audioPlayer.muted ? "🔈 Unmute" : "🔊 Mute";
+    }
+
+    async function fetchData(name) {
+        try {
+            const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${name.toLowerCase().trim()}`);
+            const data = await res.json();
+            
+            const speciesRes = await fetch(data.species.url);
+            const speciesData = await speciesRes.json();
+            const entry = speciesData.flavor_text_entries.find(e => e.language.name === 'en')?.flavor_text.replace(/\f/g, ' ') || "No data available.";
+
+            return { 
+                name: data.name, 
+                sprite: data.sprites.front_default, 
+                type: data.types.map(t => t.type.name).join('/'),
+                species: speciesData.genera.find(g => g.language.name === 'en')?.genus || "Unknown",
+                height: data.height / 10 + "m",
+                weight: data.weight / 10 + "kg",
+                desc: entry,
+                cry: data.cries ? data.cries.latest : ""
+            };
+        } catch(e) { return null; }
+    }
+
+    async function startNewGame() {
+        state.garden = Array(12).fill().map(() => ({planted: false, time: 0, ready: false}));
+        state.pokedex = {};
+        state.trainer = document.getElementById('input-trainer').value || "Ash";
+        const starterData = await fetchData(document.getElementById('input-poke').value || "pichu");
+        if(!starterData) return await customAlert("Pokemon not found!");
+        
+        state.pet.name = starterData.name; 
+        state.pet.sprite = starterData.sprite; 
+        state.pet.type = starterData.type; 
+        state.pet.cry = starterData.cry;
+        state.pet.lastBath = Date.now();
+        
+        state.pokedex[starterData.name] = { ...starterData, friendship: 0 };
+
+        [1, 2].forEach(i => {
+            const req = parseInt(document.getElementById(`input-e${i}-req`).value);
+            const name = document.getElementById(`input-e${i}-name`).value;
+            if(req && name) state.pet.evos.push({req, name});
+        });
+        const wildList = document.getElementById('input-wild').value.split(',');
+        for(let w of wildList) { const d = await fetchData(w.trim()); if(d) state.wildDB.push(d); }
+        
+        state.nextEvent = Math.floor(Math.random() * 11) + 5;
+        saveGame(); bootGame();
+    }
+
+    function loadGame() {
+        const savedData = localStorage.getItem('pokeGotchiSave');
+        if(savedData) { 
+            state = JSON.parse(savedData); 
+            if(!state.pokedex) state.pokedex = {}; 
+            state.guests = []; 
+            catchUpOfflineTime(); 
+            bootGame(); 
+        }
+    }
+
+    async function hardReset() { 
+        if(await customConfirm("Permanently delete save?")) { 
+            localStorage.removeItem('pokeGotchiSave'); 
+            location.reload(); 
+        } 
+    }
+
+    function saveAndQuit() {
+        saveGame();
+        document.body.innerHTML = `
+            <div style="text-align:center; color:white;">
+                <h1>Game Saved!</h1>
+                <p>Your local save state is safely stored.</p>
+                <p>You may now close this tab, or refresh to play again.</p>
+            </div>`;
+    }
+
+    function bootGame() { nav('screen-house'); renderGarden(); updatePositions(); if(!intervalsStarted) { startIntervals(); intervalsStarted = true; autoWanderLoop(); } }
+    function saveGame() { state.lastTick = Date.now(); localStorage.setItem('pokeGotchiSave', JSON.stringify(state)); }
+
+    function catchUpOfflineTime() {
+        const now = Date.now();
+        const elapsedHours = (now - state.lastTick) / 3600000;
+        if(elapsedHours >= 3) { 
+            let drops = Math.floor(elapsedHours / 3); 
+            state.pet.hunger = Math.max(0, state.pet.hunger - drops); 
+            state.pet.energy = Math.max(0, state.pet.energy - drops); 
+        }
+        state.garden.forEach(plot => { if(plot.planted && !plot.ready && (now - plot.time) > 300000) plot.ready = true; });
+        saveGame();
+    }
+
+    function nav(screenId) { 
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); 
+        document.getElementById(screenId).classList.add('active'); 
+        
+        const saveBtn = document.getElementById('btn-save-quit');
+        if (saveBtn) saveBtn.style.display = (screenId === 'screen-setup') ? 'none' : 'block';
+
+        updateUI(); 
+        updatePositions(); 
+        if(screenId === 'screen-house') renderGuests();
+        if(screenId === 'screen-garden') renderGarden();
+    }
+
+    function navReturnHome() {
+        state.pet.requestingBath = true;
+        nav('screen-house');
+        playCry(state.pet.cry, 'house-bubble', pos.houseX, pos.houseY);
+    }
+
+    function playCry(url, bubbleId, x, y) {
+        if (!url) return;
+        const audio = new Audio(url);
+        audio.volume = 0.4;
+        audio.play().catch(e => console.log("Audio blocked."));
+        
+        const bubble = document.getElementById(bubbleId);
+        if(bubble) {
+            bubble.style.left = x + 'px';
+            bubble.style.top = y + 'px';
+            bubble.style.display = 'block';
+            setTimeout(() => { if(!bubble.innerText.includes('?')) bubble.style.display = 'none'; }, 1500);
+        }
+    }
+
+    function autoWanderLoop() {
+        if (state.pet.isSleeping) {
+            setTimeout(autoWanderLoop, 3000);
+            return;
+        }
+        const isHouse = document.getElementById('screen-house').classList.contains('active');
+        const isExp = document.getElementById('screen-explore').classList.contains('active');
+        const isBed = document.getElementById('screen-bedroom').classList.contains('active');
+        const dirs = ['up', 'down', 'left', 'right'];
+        
+        if (isHouse || isExp || isBed) {
+            move(dirs[Math.floor(Math.random() * dirs.length)], true);
+            if (isHouse) {
+                state.guests.forEach(g => moveGuest(g.id, dirs[Math.floor(Math.random() * dirs.length)]));
+            }
+        }
+        
+        setTimeout(autoWanderLoop, (Math.floor(Math.random() * 3) + 2) * 1000);
+    }
+
+    function startIntervals() {
+        setInterval(() => { 
+            state.pet.hunger = Math.max(0, state.pet.hunger - 1); 
+            state.pet.energy = Math.max(0, state.pet.energy - 1); 
+            updateUI(); saveGame(); 
+        }, 10800000);
+
+        setInterval(() => { 
+            let drain = 1;
+            if(state.pet.hunger < 10) drain++;
+            if(state.pet.hunger < 5) drain++;
+            if(state.pet.energy < 40) drain++;
+            if(state.pet.energy < 20) drain++;
+            
+            state.pet.happy = Math.max(0, state.pet.happy - drain); 
+            updateUI(); saveGame(); 
+        }, 1800000);
+
+        setInterval(() => {
+            if(state.pet.isSleeping) {
+                state.pet.energy = Math.min(100, state.pet.energy + 3);
+                if(state.pet.energy >= 100) {
+                    state.pet.isSleeping = false;
+                    log('house', `${state.pet.name.toUpperCase()} woke up!`);
+                    log('bedroom', `${state.pet.name.toUpperCase()} woke up!`);
+                }
+                updateUI();
+            }
+        }, 15000);
+    }
+
+    function updateUI() {
+        state.pet.hunger = Math.max(0, Math.min(20, state.pet.hunger));
+        state.pet.happy = Math.max(0, Math.min(50, state.pet.happy));
+        state.pet.energy = Math.max(0, Math.min(100, state.pet.energy));
+
+        document.getElementById('house-sprite').src = state.pet.sprite;
+        document.getElementById('explore-sprite').src = state.pet.sprite;
+        document.getElementById('bedroom-sprite').src = state.pet.sprite;
+        
+        const config = { hunger: 20, happy: 50, energy: 100, friendship: 100 };
+        ['hunger', 'happy', 'energy', 'friendship'].forEach(stat => {
+            const el = document.getElementById(`bar-${stat}`);
+            const num = document.getElementById(`num-${stat}`);
+            if(el) el.style.width = (state.pet[stat] / config[stat] * 100) + "%";
+            if(num) num.innerText = `${Math.floor(state.pet[stat])}/${config[stat]}`;
+        });
+        
+        document.getElementById('bar-energy-exp').style.width = (state.pet.energy / 100 * 100) + "%";
+        document.getElementById('num-energy-exp').innerText = `${Math.floor(state.pet.energy)}/100`;
+
+        document.getElementById('bar-energy-bed').style.width = (state.pet.energy / 100 * 100) + "%";
+        document.getElementById('num-energy-bed').innerText = `${Math.floor(state.pet.energy)}/100`;
+
+        document.getElementById('ui-name').innerText = `${state.trainer}'s ${state.pet.name.toUpperCase()}${state.pet.isSleeping ? " (Zzz...)" : ""}`;
+        document.getElementById('ui-name-bed').innerText = `${state.trainer}'s ${state.pet.name.toUpperCase()}${state.pet.isSleeping ? " (Zzz...)" : ""}`;
+        document.getElementById('ui-type').innerText = state.pet.type;
+        document.getElementById('count-berries').innerText = state.berries;
+        document.getElementById('count-gold').innerText = state.gold;
+        document.getElementById('btn-play-guest').style.display = state.guests.length > 0 ? 'block' : 'none';
+
+        const controls = ['btn-feed', 'btn-bathe', 'btn-play', 'btn-play-guest', 'btn-go-out'];
+        controls.forEach(id => {
+            const btn = document.getElementById(id);
+            if(btn) btn.disabled = state.pet.isSleeping;
+        });
+        document.getElementById('btn-sleep').innerText = state.pet.isSleeping ? "⌛ Waking up..." : "🛏️ Sleep";
+        document.getElementById('btn-sleep').disabled = state.pet.isSleeping;
+
+        document.getElementById('btn-sleep-bed').disabled = state.pet.isSleeping;
+        document.getElementById('btn-wake-up').disabled = !state.pet.isSleeping;
+        document.getElementById('btn-wake-up-house').style.display = state.pet.isSleeping ? 'block' : 'none';
+
+        // NEW: Disable movement and downstairs buttons in bedroom while sleeping
+        const bedButtons = document.querySelectorAll('#screen-bedroom .d-pad button, #screen-bedroom .btn-nav');
+        bedButtons.forEach(btn => btn.disabled = state.pet.isSleeping);
+
+        checkCareRequests();
+    }
+
+    function checkCareRequests() {
+        const bubble = document.getElementById('house-bubble');
+        const now = Date.now();
+        let requestMsg = "";
+
+        if (state.pet.isSleeping) {
+            bubble.style.display = "none";
+            return;
+        }
+
+        if (state.pet.requestingBath) requestMsg = "🛁?";
+        else if (state.pet.hunger < 8) { requestMsg = "🍎?"; }
+        else if (state.pet.energy < 20) { requestMsg = "🛏️?"; }
+        else if (now - state.pet.lastBath > 14400000) requestMsg = "🛁?";
+
+        if (requestMsg) {
+            bubble.innerText = requestMsg;
+            bubble.style.display = "block";
+            bubble.style.left = pos.houseX + 'px';
+            bubble.style.top = pos.houseY + 'px';
+        } else {
+            bubble.style.display = "none";
+        }
+    }
+
+    function move(dir, isAuto = false) {
+        if (state.pet.isSleeping) return;
+
+        let isHouse = document.getElementById('screen-house').classList.contains('active');
+        let isExp = document.getElementById('screen-explore').classList.contains('active');
+        let isBed = document.getElementById('screen-bedroom').classList.contains('active');
+        
+        if(!isHouse && !isExp && !isBed) return;
+
+        let sprite = isHouse ? document.getElementById('house-sprite') : (isExp ? document.getElementById('explore-sprite') : document.getElementById('bedroom-sprite'));
+        let x = isHouse ? pos.houseX : (isExp ? pos.expX : pos.bedX);
+        let y = isHouse ? pos.houseY : (isExp ? pos.expY : pos.bedY);
+
+        sprite.classList.add('walking');
+        if (dir === 'up' && y > bounds.up) y -= speed;
+        if (dir === 'down' && y < bounds.down) y += speed;
+        if (dir === 'left' && x > bounds.left) { x -= speed; sprite.style.transform = "scaleX(1)"; }
+        if (dir === 'right' && x < bounds.right) { x += speed; sprite.style.transform = "scaleX(-1)"; }
+
+        if (isHouse) { pos.houseX = x; pos.houseY = y; } 
+        else if (isExp) { 
+            pos.expX = x; pos.expY = y; 
+            if(!isAuto) { 
+                state.steps++; 
+                if(state.steps >= state.nextEvent) { 
+                    state.steps = 0; 
+                    state.nextEvent = Math.floor(Math.random() * 11) + 5;
+                    triggerEncounter(); 
+                } 
+            }
+        } 
+        else if (isBed) {
+            pos.bedX = x; pos.bedY = y;
+        }
+        
+        updatePositions();
+        setTimeout(() => sprite.classList.remove('walking'), 200);
+    }
+
+    function moveGuest(id, dir) {
+        const guest = state.guests.find(g => g.id === id);
+        const sprite = document.getElementById(`guest-${id}`);
+        if(!guest || !sprite) return;
+        sprite.classList.add('walking');
+        if (dir === 'up' && guest.y > bounds.up) guest.y -= speed;
+        if (dir === 'down' && guest.y < bounds.down) guest.y += speed;
+        if (dir === 'left' && guest.x > bounds.left) { guest.x -= speed; sprite.style.transform = "scaleX(1)"; }
+        if (dir === 'right' && guest.x < bounds.right) { guest.x += speed; sprite.style.transform = "scaleX(-1)"; }
+        sprite.style.left = guest.x + 'px'; sprite.style.top = guest.y + 'px';
+        setTimeout(() => sprite.classList.remove('walking'), 200);
+    }
+
+    function updatePositions() {
+        document.getElementById('house-sprite').style.left = pos.houseX + 'px';
+        document.getElementById('house-sprite').style.top = pos.houseY + 'px';
+        document.getElementById('explore-sprite').style.left = pos.expX + 'px';
+        document.getElementById('explore-sprite').style.top = pos.expY + 'px';
+        document.getElementById('bedroom-sprite').style.left = pos.bedX + 'px';
+        document.getElementById('bedroom-sprite').style.top = pos.bedY + 'px';
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === "ArrowUp") move('up'); if (e.key === "ArrowDown") move('down');
+        if (e.key === "ArrowLeft") move('left'); if (e.key === "ArrowRight") move('right');
+    });
+
+    async function triggerEncounter() {
+        state.pet.energy--; state.pet.hunger--;
+        const roll = Math.random();
+        if(roll < 0.25) { state.berries++; log('explore', "Found a berry!"); }
+        else if(roll < 0.5) { state.gold += 2; log('explore', "Found 2 gold!"); }
+        else if(roll < 0.75 && state.wildDB.length > 0) {
+            const guest = state.wildDB[Math.floor(Math.random() * state.wildDB.length)];
+            if(state.guests.length < 3) {
+                if(await customConfirm(`A wild ${guest.name.toUpperCase()} appeared! Invite them home?`)) inviteGuest(guest);
+            } else {
+                log('explore', "Too many guests at home already!");
+            }
+        }
+        updateUI(); saveGame();
+    }
+
+    function inviteGuest(guestData) {
+        const newId = Date.now();
+        const guest = { ...guestData, id: newId, x: centerX, y: centerY, playCount: 0 };
+        state.guests.push(guest);
+        
+        if(!state.pokedex[guest.name]) {
+            state.pokedex[guest.name] = { ...guestData, friendship: 0 };
+        }
+        
+        if(state.pokedex[guest.name].friendship >= 100) {
+            state.gold++; log('house', `${guest.name.toUpperCase()} brought a gold coin!`);
+        }
+
+        log('explore', `${guest.name.toUpperCase()} is following you home!`);
+        renderGuests();
+        updateUI();
+        setTimeout(() => removeGuest(newId), 60000);
+    }
+
+    function renderGuests() {
+        const area = document.getElementById('guest-area');
+        area.innerHTML = "";
+        state.guests.forEach(g => {
+            const img = document.createElement('img');
+            img.src = g.sprite; img.id = `guest-${g.id}`; img.className = "sprite";
+            img.style.left = g.x + "px"; img.style.top = g.y + "px";
+            area.appendChild(img);
+            
+            const b = document.createElement('div');
+            b.id = `bubble-${g.id}`; b.className = "bubble"; b.innerText = "♪";
+            area.appendChild(b);
+        });
+    }
+
+    function removeGuest(id) {
+        const index = state.guests.findIndex(g => g.id === id);
+        if(index > -1) {
+            log('house', `${state.guests[index].name.toUpperCase()} headed home.`);
+            state.guests.splice(index, 1);
+            renderGuests();
+            updateUI();
+        }
+    }
+
+    function playWithGuests() {
+        if(state.guests.length === 0 || state.pet.isSleeping) return;
+        if(state.pet.energy <= 0 || state.pet.hunger <= 0) return log('house', "Too tired.");
+        
+        playCry(state.pet.cry, 'house-bubble', pos.houseX, pos.houseY);
+        
+        state.guests.forEach((guest, index) => {
+            setTimeout(() => {
+                playCry(guest.cry, `bubble-${guest.id}`, guest.x, guest.y);
+                guest.playCount++;
+                state.pokedex[guest.name].friendship = Math.min(100, (state.pokedex[guest.name].friendship || 0) + 10);
+                if(guest.playCount >= 2) setTimeout(() => removeGuest(guest.id), 2500);
+            }, (index + 1) * 400);
+        });
+
+        const dirs = ['up', 'down', 'left', 'right'];
+        for(let i=0; i<8; i++) {
+            setTimeout(() => {
+                const d = dirs[Math.floor(Math.random()*4)];
+                move(d, true);
+                state.guests.forEach(g => moveGuest(g.id, dirs[Math.floor(Math.random()*4)]));
+            }, i * 200);
+        }
+
+        const gain = state.guests.length * 3;
+        state.pet.friendship = Math.min(100, state.pet.friendship + gain);
+        state.pet.happy = Math.min(50, state.pet.happy + state.guests.length);
+        state.pet.energy--; state.pet.hunger--;
+
+        log('house', `Playing with all guests! (+${gain} Friendship)`);
+        checkEvolution(); updateUI(); saveGame();
+    }
+
+    function goToSleep() {
+        pos.bedX = 245;
+        pos.bedY = 143;
+        nav('screen-bedroom');
+        interact('sleep');
+    }
+
+    function wakeUpEarly() {
+        if (!state.pet.isSleeping) return;
+        state.pet.isSleeping = false;
+        log('bedroom', `${state.pet.name.toUpperCase()} woke up early!`);
+        log('house', `${state.pet.name.toUpperCase()} woke up early!`);
+        updateUI(); saveGame();
+    }
+
+    function interact(type) {
+        if(state.pet.isSleeping && type !== 'sleep') return;
+
+        const sprite = document.getElementById('house-sprite');
+        if(type === 'play') {
+            if(state.pet.energy <= 0 || state.pet.hunger <= 0) return log('house', "Too tired.");
+            playCry(state.pet.cry, 'house-bubble', pos.houseX, pos.houseY);
+            sprite.classList.add('bouncing');
+            setTimeout(() => sprite.classList.remove('bouncing'), 1000);
+            const gain = Math.floor(Math.random() * 4) + 1;
+            state.pet.friendship = Math.min(100, state.pet.friendship + gain);
+            state.pet.happy = Math.min(50, state.pet.happy + 1);
+            state.pet.energy--; state.pet.hunger--;
+            log('house', `Playing solo! (+${gain} Friendship)`);
+        } else if(type === 'feed' && state.berries > 0) {
+            if(state.pet.hunger >= 20) return log('house', "Full!");
+            playCry(state.pet.cry, 'house-bubble', pos.houseX, pos.houseY);
+            state.berries--; 
+            state.pet.hunger = Math.min(20, state.pet.hunger + (Math.floor(Math.random() * 3) + 1)); 
+            state.pet.happy = Math.min(50, state.pet.happy + (Math.floor(Math.random() * 6) + 1));
+            state.pet.friendship = Math.min(100, state.pet.friendship + 1);
+        } else if(type === 'bathe') {
+            playCry(state.pet.cry, 'house-bubble', pos.houseX, pos.houseY);
+            state.pet.happy = Math.min(50, state.pet.happy + 10); 
+            state.pet.hunger = Math.max(0, state.pet.hunger - (Math.floor(Math.random() * 3) + 1));
+            state.pet.energy = Math.max(0, state.pet.energy - (Math.floor(Math.random() * 4) + 1));
+            state.pet.friendship = Math.min(100, state.pet.friendship + 2);
+            state.pet.lastBath = Date.now();
+            state.pet.requestingBath = false;
+            log('house', "Clean and happy!");
+        } else if(type === 'sleep') { 
+            state.pet.isSleeping = true; 
+            log('house', "Sleeping... Energy will recover over time."); 
+            log('bedroom', "Sleeping... Energy will recover over time.");
+        }
+        checkEvolution(); updateUI(); saveGame();
+    }
+
+    function openPokedex() {
+        const list = document.getElementById('dex-list');
+        list.innerHTML = "";
+        
+        if(!state.pokedex[state.pet.name]) {
+            state.pokedex[state.pet.name] = { 
+                name: state.pet.name, 
+                sprite: state.pet.sprite, 
+                type: state.pet.type, 
+                friendship: state.pet.friendship 
+            };
+        } else {
+            state.pokedex[state.pet.name].friendship = state.pet.friendship;
+        }
+
+        const keys = Object.keys(state.pokedex);
+        if(keys.length === 0) { 
+            list.innerHTML = "<p style='padding:20px; text-align:center;'>No data yet.</p>"; 
+        } else {
+            keys.forEach(name => {
+                const entry = state.pokedex[name];
+                const isBestFriend = entry.friendship >= 100;
+                const div = document.createElement('div'); 
+                div.className = "dex-entry";
+                div.onclick = () => showDexDetail(name);
+                div.innerHTML = `
+                    <img src="${entry.sprite}">
+                    <div class="dex-info">
+                        <strong style="text-transform: capitalize;">${name}</strong> 
+                        ${isBestFriend ? '<span class="best-friend-tag">♥ BEST FRIEND</span>' : ''}
+                        <br>Friendship: ${entry.friendship}
+                    </div>
+                    <button class="btn-invite" onclick="event.stopPropagation(); manualInvite('${name}')">Invite</button>
+                `;
+                list.appendChild(div);
+            });
+        }
+        nav('screen-pokedex');
+    }
+
+    function showDexDetail(name) {
+        const p = state.pokedex[name];
+        const viewport = document.getElementById('pokedex-viewport');
+        viewport.innerHTML = `
+            <div style="display:flex; align-items:center; gap:10px; width:100%; border-bottom: 1px solid #ccc; padding-bottom:5px; margin-bottom:5px">
+                <img src="${p.sprite}" style="width:80px; height:80px;">
+                <div style="text-align:left">
+                    <b style="text-transform:uppercase; font-size:14px;">${p.name}</b><br>
+                    <i>${p.species || 'Pokemon'}</i><br>
+                    Type: ${p.type}<br>
+                    H: ${p.height || '??'} W: ${p.weight || '??'}
+                </div>
+            </div>
+            <div style="text-align:left; font-style: italic; overflow-y:auto; max-height:100px; line-height:1.2">"${p.desc || 'No entry found.'}"</div>
+        `;
+    }
+
+    async function manualInvite(name) {
+        if(state.pet.isSleeping) return await customAlert("Can't invite guests while sleeping!");
+        const data = state.wildDB.find(p => p.name === name);
+        if(data) {
+            inviteGuest(data);
+            nav('screen-house');
+        } else {
+            await customAlert("This Pokémon is not currently in the local area.");
+        }
+    }
+
+    async function checkEvolution() {
+        if (state.pet.evos.length > 0 && state.pet.friendship >= state.pet.evos[0].req) {
+            const nextEvo = state.pet.evos.shift();
+            const evoData = await fetchData(nextEvo.name);
+            if(evoData) { 
+                state.pet.name = evoData.name; 
+                state.pet.sprite = evoData.sprite; 
+                state.pet.type = evoData.type;
+                state.pet.cry = evoData.cry;
+                
+                state.pokedex[evoData.name] = { ...evoData, friendship: state.pet.friendship };
+                
+                log('house', `Evolved into ${state.pet.name.toUpperCase()}!`); 
+                updateUI(); saveGame(); 
+            }
+        }
+    }
+
+    function renderGarden() {
+        const grid = document.getElementById('garden-grid'); grid.innerHTML = "";
+        const now = Date.now();
+        state.garden.forEach((plot) => { 
+            if(plot.planted && !plot.ready && (now - plot.time) > 300000) plot.ready = true;
+            const div = document.createElement('div'); 
+            div.className = "plot"; 
+            div.innerText = !plot.planted ? "🕳️" : (!plot.ready ? "🌱" : "🌳"); 
+            grid.appendChild(div); 
+        });
+    }
+
+    function plantBerry() {
+        const plot = state.garden.find(p => !p.planted);
+        if(!plot || state.berries <= 0 || state.pet.energy <= 0) return;
+        state.berries--; state.pet.energy--; plot.planted = true; plot.time = Date.now(); plot.ready = false;
+        renderGarden(); updateUI(); saveGame();
+    }
+
+    function waterGarden() {
+        let watered = false;
+        state.garden.forEach(plot => {
+            if(plot.planted && !plot.ready) {
+                plot.time -= 60000; // Speed up by 1 minute per click
+                watered = true;
+            }
+        });
+        if(watered) { log('garden', "Watered plants! Growth sped up."); renderGarden(); saveGame(); }
+    }
+
+    function harvestGarden() {
+        let count = 0;
+        state.garden.forEach(plot => { if(plot.ready) { state.berries += 2; plot.planted = plot.ready = false; count++; } });
+        if(count > 0) log('garden', `Harvested ${count*2} berries!`);
+        renderGarden(); updateUI(); saveGame();
+    }
+
+    function shopAction(act) {
+        if(act === 'buy' && state.gold >= 2) { state.gold -= 2; state.berries++; }
+        else if(act === 'sell' && state.berries >= 5) { state.berries -= 5; state.gold += 8; }
+        updateUI(); saveGame();
+    }
+
+    function log(scr, msg) { document.getElementById(`log-${scr}`).innerHTML = `> ${msg}<br>` + document.getElementById(`log-${scr}`).innerHTML; }
+</script>
+</body>
+</html>
